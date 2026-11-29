@@ -1,104 +1,17 @@
-# Sistem Pengambilan Keputusan NPC Otonom pada Survival Game
+# Sistem Pengambilan Keputusan NPC pada Survival Game
 
-Repositori ini berisi jawaban tugas mata kuliah Game AI untuk merancang sistem pengambilan keputusan (*decision-making*) pada karakter *Non-Player Character* (NPC) di dalam *Survival Game*. Seluruh algoritma dibangun dari awal memakai pustaka standar Python (*standard library*) tanpa bantuan *library* AI eksternal seperti `scikit-learn`, `scikit-fuzzy`, `py_trees`, ataupun `numpy`.
+Proyek ini menerapkan empat algoritma pengambilan keputusan otonom untuk karakter *Non-Player Character* (NPC) di dalam *Survival Game*. Seluruh mekanisme dikembangkan dari awal memakai pustaka standar Python tanpa pustaka AI eksternal seperti `scikit-learn`, `scikit-fuzzy`, `py_trees`, ataupun `numpy`.
 
-## Latar Belakang Masalah
+## Kebutuhan Sistem dan Berkas
 
-Pada skenario tugas, pengembang game membutuhkan NPC yang mampu bertahan hidup secara otonom tanpa bergantung pada skrip kaku. Sistem AI NPC tersebut harus memenuhi empat tuntutan utama:
+NPC dirancang agar mampu bertahan hidup, menghadapi musuh, mengelola persediaan ransum serta material, dan menyesuaikan perilaku saat kondisi permainan berubah. Seluruh kode dirangkum ke dalam satu berkas agar mudah dijalankan dan diperiksa:
 
-1. Menjaga kondisi fisik tetap hidup melalui pemulihan darah (*health*), pemenuhan rasa lapar (*hunger*), dan istirahat untuk memulihkan stamina.
-2. Menghadapi musuh yang muncul tiba-tiba dengan memilih antara menyerang (*attack*), bertahan (*defend*), atau melarikan diri (*flee*).
-3. Mengelola persediaan sumber daya berupa ransum makanan (*food inventory*) serta material bangunan (*materials*).
-4. Menyesuaikan perilaku secara adaptif ketika situasi permainan berubah, misalnya pergantian siang ke malam atau penurunan stamina setelah bertarung.
+- [`survival_npc_ai.py`](survival_npc_ai.py) berisi struktur data `NPCState` serta `ActionType`, keempat kelas agen AI, fungsi uji mandiri `run_self_checks()`, dan simulasi perbandingan.
+- [`README.md`](README.md) merangkum cara kerja tiap algoritma, perbandingan metode, serta hasil simulasi.
 
-## Struktur Berkas
+## Cara Menjalankan
 
-Seluruh program diringkas menjadi satu berkas Python agar mudah dijalankan dan diperiksa:
-
-- [`survival_npc_ai.py`](survival_npc_ai.py) memuat model `NPCState`, daftar aksi `ActionType`, empat kelas agen (`DecisionTreeAgent`, `BehaviourTreeAgent`, `FuzzyLogicAgent`, `MarkovDecisionAgent`), fungsi verifikasi `run_self_checks()`, serta skrip simulasi lima skenario dan enam ronde *stateful*.
-- [`README.md`](README.md) menjelaskan latar belakang masalah, cara kerja tiap algoritma, perbandingan metode, dan hasil simulasi.
-
-## Penjelasan Empat Algoritma
-
-### 1. Decision Tree (`DecisionTreeAgent`)
-
-*Decision Tree* bekerja seperti diagram alir bercabang dua. Setiap simpul internal (`ConditionNode`) memeriksa satu kondisi logika berjenis benar atau salah, lalu meneruskan evaluasi ke cabang kiri atau kanan hingga berhenti di simpul daun (`ActionNode`).
-
-Urutan pemeriksaan di pohon ini sengaja menempatkan jarak musuh pada simpul akar (*root*), karena ancaman fisik membutuhkan respons seketika sebelum NPC memikirkan rasa lapar atau pengumpulan bahan.
-
-```text
-                       [Jarak Musuh < 15m?]
-                           /          \
-                        (Ya)         (Tidak)
-                        /                \
-         [HP < 30 atau No Weapon?]   [HP < 40 dan Ada Ransum?]
-              /           \              /            \
-           (Ya)         (Tidak)        (Ya)         (Tidak)
-            /               \           /               \
-          FLEE        [Stamina > 25?]  EAT         [Lapar > 60?]
-                         /       \                   /       \
-                      (Ya)     (Tidak)            (Ya)     (Tidak)
-                      /           \                /           \
-                   ATTACK       DEFEND      [Ada Ransum?]  [Malam / Stam < 30?]
-                                              /     \          /         \
-                                           (Ya)   (Tidak)    (Ya)      (Tidak)
-                                            EAT    FORAGE    REST    GATHER_RESOURCES
-```
-
-Pendekatan ini cepat dieksekusi karena hanya menelusuri satu jalur dari akar ke daun. Kelemahannya terletak pada struktur yang kaku, sehingga penambahan variabel baru sering memaksa perombakan susunan cabang lama.
-
-### 2. Behaviour Tree (`BehaviourTreeAgent`)
-
-*Behaviour Tree* memisahkan perilaku ke dalam blok kecil yang dapat disusun ulang berdasarkan urutan prioritas. Berbeda dari *Decision Tree* yang hanya mengembalikan aksi akhir, setiap *node* pada *Behaviour Tree* mengembalikan status eksekusi berupa `SUCCESS`, `FAILURE`, atau `RUNNING`.
-
-Ada dua *composite node* utama yang membangun logika pada kelas `BehaviourTreeAgent` di [`survival_npc_ai.py`](survival_npc_ai.py):
-
-- `Sequence` (logika AND) mengeksekusi anak-anaknya dari atas ke bawah. Jika satu syarat gagal, eksekusi dihentikan seketika dan mengembalikan `FAILURE`.
-- `Selector` (logika OR atau *fallback*) mencoba anak-anaknya satu per satu sesuai urutan prioritas hingga menemukan satu cabang yang berhasil (`SUCCESS`).
-
-Susunan prioritas pada `BehaviourTreeAgent` dimulai dari kondisi paling genting menuju aktivitas rutin:
-
-1. `Emergency Flee`: berjalan jika darah di bawah 30 dan jarak musuh kurang dari 15 meter.
-2. `Unarmed Flee`: langsung kabur apabila musuh mendekat saat NPC tidak membawa senjata.
-3. `Combat Engagement`: memilih `Attack` jika senjata tersedia dan stamina di atas 25, atau beralih ke `Defend` saat kelelahan.
-4. `Survival Needs`: memeriksa kebutuhan pemulihan HP, pemenuhan lapar (`Eat` atau `Forage`), serta `Rest` ketika stamina menipis atau malam tiba.
-5. `Gather` dan `Patrol`: dijalankan hanya jika seluruh kondisi darurat serta kebutuhan dasar di atas bernilai aman.
-
-### 3. Fuzzy Logic (`FuzzyLogicAgent`)
-
-Kondisi bertahan hidup di dalam game jarang bersifat hitam-putih, sebab NPC yang memiliki darah 32% tidak serta-merta aman sepenuhnya hanya karena ambang batas kritis ditetapkan pada angka 30%. Logika fuzzy Mamdani mengatasi batas kaku tersebut melalui empat tahap komputasi matematis murni di Python:
-
-1. **Fuzzifikasi**: Nilai masukan tegas (*crisp input*) berupa `Health`, `ThreatDanger` (konversi dari jarak musuh), dan `Hunger` dipetakan ke derajat keanggotaan pada rentang $[0, 1]$ memakai fungsi segitiga (`trimf`) dan trapesium (`trapmf`).
-2. **Evaluasi Aturan**: Sebelas aturan `IF-THEN` mengevaluasi kombinasi kondisi menggunakan operator minimum ($\min$) untuk logika `AND`.
-3. **Agregasi Mamdani**: Kekuatan tiap aturan memotong tinggi kurva keluaran `ActionIndex`, lalu seluruh kurva terpotong digabungkan mengambil nilai maksimum ($\max$) pada tiap titik.
-4. **Defuzzifikasi Centroid**: Titik pusat massa kurva gabungan dihitung secara diskrit pada rentang $z \in [0, 100]$ memakai persamaan berikut:
-
-$$z^* = \frac{\sum_{z=0}^{100} z \cdot \mu(z)}{\sum_{z=0}^{100} \mu(z)}$$
-
-Setelah nilai akhir $z^*$ diperoleh, sistem memetakannya menjadi aksi taktis: nilai di bawah 22 memicu `Flee`, rentang 22 sampai 42 memilih `Defend`, rentang 42 sampai 62 memilih `Attack`, rentang 62 sampai 80 mengurus makan atau berburu, sedangkan nilai di atas 80 mengarahkan NPC untuk beristirahat atau mengumpulkan material.
-
-### 4. Markov Systems (`MarkovDecisionAgent`)
-
-Model Markov memandang keputusan NPC sebagai perpindahan antar-*state* perilaku ($\text{PATROL}$, $\text{FORAGING}$, $\text{RESTING}$, $\text{COMBAT}$, dan $\text{FLEEING}$) yang bergantung pada *state* saat ini. Karena bergantung pada probabilitas, NPC tidak selalu memilih aksi yang persis sama pada situasi serupa sehingga gerakannya terasa lebih alami bagi pemain.
-
-Di dalam `MarkovDecisionAgent`, matriks transisi dasar tidak dibiarkan statis. Fungsi `get_transition_probabilities` mengalikan peluang dasar dengan faktor pengali kontekstual sebelum menormalisasi total probabilitas menjadi 1,0:
-
-- Ketika jarak musuh kurang dari 15 meter dan HP di bawah 30%, peluang berpindah ke `FLEEING` dikalikan 12 kali lipat.
-- Jika tidak ada ancaman di sekitar (`threat_distance >= 30`), peluang `COMBAT` dan `FLEEING` ditekan hingga faktor 0,05 agar NPC tidak kabur tanpa sebab.
-- Saat lapar melewati 60 atau malam hari tiba, bobot `FORAGING` dan `RESTING` dinaikkan secara proporsional sebelum diundi lewat `_sample_next_state`.
-
-## Perbandingan Keempat Pendekatan
-
-| Aspek Penilaian | Decision Tree | Behaviour Tree | Fuzzy Logic | Markov System |
-| :--- | :--- | :--- | :--- | :--- |
-| Sifat Keputusan | Deterministik biner | Deterministik modular | Kontinu (*degree of truth*) | Stokastik (probabilistik) |
-| Kemudahan Modifikasi | Sulit jika cabang membesar | Mudah (cukup tambah *node*) | Sedang (atur kurva & aturan) | Sedang (atur matriks & bobot) |
-| Respons Ambiguitas | Kaku di nilai batas | Cukup lewat *fallback* | Paling halus antar-kondisi | Bervariasi secara alami |
-| Kasus Pakai Ideal | NPC sederhana atau tutorial | AI utama karakter game | Sistem penilaian agresi/emosi | Perilaku hidup (*ambient*) NPC |
-
-## Cara Menjalankan Program
-
-Pastikan Python versi 3.8 ke atas sudah terpasang di sistem Anda. Tidak ada paket tambahan yang perlu diinstal lewat `pip`.
+Pastikan Python versi 3.8 atau lebih baru sudah terpasang, lalu jalankan perintah berikut:
 
 ```bash
 git clone https://github.com/FuzailFr/game-ai-npc-decision-making.git
@@ -106,91 +19,50 @@ cd game-ai-npc-decision-making
 python survival_npc_ai.py
 ```
 
-## Cuplikan Hasil Simulasi
+## Penjelasan Empat Pendekatan AI
 
-Saat `python survival_npc_ai.py` dijalankan, program terlebih dahulu memeriksa asersi logika dasar melalui `run_self_checks()`, lalu menampilkan perbandingan keputusan di lima skenario serta simulasi *stateful* enam ronde:
+### 1. Decision Tree (`DecisionTreeAgent`)
 
-```text
-==============================================================================
-KOMPARASI KEPUTUSAN 4 ALGORITMA PADA 5 SKENARIO SURVIVAL
-==============================================================================
+Algoritma ini mengevaluasi kondisi permainan melalui pohon biner berisi simpul syarat (`ConditionNode`) dan simpul aksi (`ActionNode`). Simpul akar langsung memeriksa jarak musuh (< 15 meter) karena ancaman fisik menuntut keputusan seketika sebelum urusan lain.
 
-Skenario 1: Siang Hari Damai
-  State -> HP: 100% | Lapar: 15% | Stamina: 90% | Jarak Musuh: 50m | Ransum: 3 | Malam: False
-  - Decision Tree  : Gather Resources (Mengumpulkan Material)
-  - Behaviour Tree : Gather Resources (Mengumpulkan Material)
-  - Fuzzy Logic    : Gather Resources (Mengumpulkan Material)
-  - Markov System  : Gather Resources (Mengumpulkan Material)
+Ketika bahaya mendekat, NPC memilih `Flee` jika darahnya di bawah 30 atau tidak membawa senjata. Jika bersenjata, NPC menyerang (`Attack`) saat stamina di atas 25 atau memilih `Defend` saat lelah. Ketika area aman, pohon terlebih dahulu mengecek pemulihan darah, tingkat kelaparan (> 60 untuk `Eat` atau `Forage`), lalu menentukan `Rest` atau `Gather Resources`.
 
-Skenario 2: Kelaparan tanpa Ransum
-  State -> HP: 75% | Lapar: 85% | Stamina: 60% | Jarak Musuh: 40m | Ransum: 0 | Malam: False
-  - Decision Tree  : Forage (Mencari Makanan)
-  - Behaviour Tree : Forage (Mencari Makanan)
-  - Fuzzy Logic    : Forage (Mencari Makanan)
-  - Markov System  : Forage (Mencari Makanan)
+### 2. Behaviour Tree (`BehaviourTreeAgent`)
 
-Skenario 3: Disergap Musuh Saat Prima
-  State -> HP: 90% | Lapar: 30% | Stamina: 80% | Jarak Musuh: 8m | Ransum: 2 | Malam: False
-  - Decision Tree  : Attack (Menyerang Musuh)
-  - Behaviour Tree : Attack (Menyerang Musuh)
-  - Fuzzy Logic    : Attack (Menyerang Musuh)
-  - Markov System  : Attack (Menyerang Musuh)
+*Behaviour Tree* menyusun perilaku ke dalam blok modular yang mengembalikan status `SUCCESS`, `FAILURE`, atau `RUNNING`. Kelas `Sequence` berjalan dengan logika `AND` yang langsung berhenti apabila satu syarat gagal, sedangkan `Selector` berjalan berurutan berdasarkan prioritas sampai satu cabang berhasil.
 
-Skenario 4: Darah Kritis Saat Diserang
-  State -> HP: 18% | Lapar: 50% | Stamina: 40% | Jarak Musuh: 5m | Ransum: 2 | Malam: False
-  - Decision Tree  : Flee (Melarikan Diri)
-  - Behaviour Tree : Flee (Melarikan Diri)
-  - Fuzzy Logic    : Flee (Melarikan Diri)
-  - Markov System  : Flee (Melarikan Diri)
+Cabang pada `BehaviourTreeAgent` dievaluasi dari urutan paling genting:
+1. Kabur darurat (`Emergency Flee` atau `Unarmed Flee`) jika ancaman dekat dan HP kritis atau tidak bersenjata.
+2. Pertarungan (`Combat Engagement`) untuk menentukan `Attack` atau `Defend`.
+3. Kebutuhan hidup (`Survival Needs`) mencakup pemulihan HP, makan/berburu saat lapar, dan istirahat malam atau kelelahan.
+4. Aktivitas aman (`Gather` dan `Patrol`) ketika tidak ada kebutuhan mendesak.
 
-Skenario 5: Malam Hari & Stamina Rendah
-  State -> HP: 60% | Lapar: 30% | Stamina: 15% | Jarak Musuh: 45m | Ransum: 2 | Malam: True
-  - Decision Tree  : Rest (Istirahat Memulihkan Stamina)
-  - Behaviour Tree : Rest (Istirahat Memulihkan Stamina)
-  - Fuzzy Logic    : Rest (Istirahat Memulihkan Stamina)
-  - Markov System  : Rest (Istirahat Memulihkan Stamina)
+### 3. Fuzzy Logic (`FuzzyLogicAgent`)
 
-==============================================================================
-SIMULASI STATEFUL 6 RONDE (ADAPTASI TERHADAP PERUBAHAN LINGKUNGAN)
-==============================================================================
+Untuk menghindari batas keputusan yang terlalu kaku, sistem fuzzy model Mamdani memetakan masukan `Health`, `ThreatDanger` (konversi jarak musuh), dan `Hunger` ke derajat keanggotaan $[0, 1]$ memakai fungsi segitiga (`trimf`) dan trapesium (`trapmf`). Sebelas aturan `IF-THEN` dievaluasi memakai operator `min`, digabungkan memakai `max`, lalu diubah kembali menjadi nilai tegas lewat defuzzifikasi *Centroid*:
 
-Ronde 1: Siang hari cerah, area aman
-  Decision Tree   -> GATHER_RESOURCES | HP:100.0 Lapar: 30.0 Stam: 75.0 Food:1 Mat:2
-  Behaviour Tree  -> GATHER_RESOURCES | HP:100.0 Lapar: 30.0 Stam: 75.0 Food:1 Mat:2
-  Fuzzy Logic     -> GATHER_RESOURCES | HP:100.0 Lapar: 30.0 Stam: 75.0 Food:1 Mat:2
-  Markov System   -> GATHER_RESOURCES | HP:100.0 Lapar: 30.0 Stam: 75.0 Food:1 Mat:2
+$$z^* = \frac{\sum_{z=0}^{100} z \cdot \mu(z)}{\sum_{z=0}^{100} \mu(z)}$$
 
-Ronde 2: Aktivitas berlanjut, mulai lapar
-  Decision Tree   -> GATHER_RESOURCES | HP:100.0 Lapar: 40.0 Stam: 60.0 Food:1 Mat:4
-  Behaviour Tree  -> GATHER_RESOURCES | HP:100.0 Lapar: 40.0 Stam: 60.0 Food:1 Mat:4
-  Fuzzy Logic     -> GATHER_RESOURCES | HP:100.0 Lapar: 40.0 Stam: 60.0 Food:1 Mat:4
-  Markov System   -> FORAGE           | HP:100.0 Lapar: 40.0 Stam: 60.0 Food:2 Mat:2
+Nilai akhir $z^*$ memetakan tindakan NPC secara berurutan: di bawah 22 memicu `Flee`, rentang 22 sampai 42 memilih `Defend`, rentang 42 sampai 62 memilih `Attack`, rentang 62 sampai 80 memilih `Eat` atau `Forage`, dan di atas 80 memilih `Rest` atau `Gather Resources`.
 
-Ronde 3: Musuh menyergap dari jarak 8 meter
-  Decision Tree   -> ATTACK           | HP: 88.0 Lapar: 50.0 Stam: 40.0 Food:1 Mat:4
-  Behaviour Tree  -> ATTACK           | HP: 88.0 Lapar: 50.0 Stam: 40.0 Food:1 Mat:4
-  Fuzzy Logic     -> ATTACK           | HP: 88.0 Lapar: 50.0 Stam: 40.0 Food:1 Mat:4
-  Markov System   -> ATTACK           | HP: 88.0 Lapar: 50.0 Stam: 40.0 Food:2 Mat:2
+### 4. Markov Systems (`MarkovDecisionAgent`)
 
-Ronde 4: Musuh kedua datang saat stamina turun
-  Decision Tree   -> ATTACK           | HP: 76.0 Lapar: 60.0 Stam: 20.0 Food:1 Mat:4
-  Behaviour Tree  -> ATTACK           | HP: 76.0 Lapar: 60.0 Stam: 20.0 Food:1 Mat:4
-  Fuzzy Logic     -> ATTACK           | HP: 76.0 Lapar: 60.0 Stam: 20.0 Food:1 Mat:4
-  Markov System   -> FLEE             | HP: 88.0 Lapar: 60.0 Stam: 20.0 Food:2 Mat:2
+Pendekatan Markov memodelkan perpindahan antar-*state* (`PATROL`, `FORAGING`, `RESTING`, `COMBAT`, `FLEEING`) secara probabilistik berdasarkan *state* saat ini. Agar tetap adaptif terhadap perubahan permainan, fungsi `get_transition_probabilities` mengalikan peluang dasar dengan faktor pengali kontekstual lalu menormalisasi total probabilitas menjadi 1,0.
 
-Ronde 5: Malam tiba, suhu dingin dan gelap
-  Decision Tree   -> REST             | HP: 81.0 Lapar: 70.0 Stam: 55.0 Food:1 Mat:4
-  Behaviour Tree  -> REST             | HP: 81.0 Lapar: 70.0 Stam: 55.0 Food:1 Mat:4
-  Fuzzy Logic     -> EAT              | HP: 91.0 Lapar: 25.0 Stam: 20.0 Food:0 Mat:4
-  Markov System   -> REST             | HP: 93.0 Lapar: 70.0 Stam: 55.0 Food:2 Mat:2
+Ketika musuh mendekat dengan darah kritis, peluang `FLEEING` melonjak 12 kali lipat, tetapi saat area aman peluang tempur dan kabur ditekan ke faktor 0,05. Saat lapar melebihi 60 atau hari sudah malam, bobot `FORAGING` dan `RESTING` ikut dinaikkan sebelum dipilih secara acak terbobot oleh `_sample_next_state`.
 
-Ronde 6: Bertahan di malam hari
-  Decision Tree   -> EAT              | HP: 96.0 Lapar: 35.0 Stam: 55.0 Food:0 Mat:4
-  Behaviour Tree  -> EAT              | HP: 96.0 Lapar: 35.0 Stam: 55.0 Food:0 Mat:4
-  Fuzzy Logic     -> REST             | HP: 96.0 Lapar: 35.0 Stam: 55.0 Food:0 Mat:4
-  Markov System   -> EAT              | HP:100.0 Lapar: 35.0 Stam: 55.0 Food:1 Mat:2
+## Perbandingan Keempat Metode
 
-Self-check dan simulasi selesai tanpa error.
-```
+| Aspek | Decision Tree | Behaviour Tree | Fuzzy Logic | Markov System |
+| :--- | :--- | :--- | :--- | :--- |
+| Sifat Keputusan | Deterministik biner | Deterministik modular | Kontinu (derajat samar) | Stokastik (probabilistik) |
+| Kemudahan Ubah | Kaku jika cabang banyak | Mudah ditambah per blok | Atur kurva & aturan | Atur matriks & bobot |
+| Penanganan Batas | Tegas di satu angka | Tegas lewat *fallback* | Halus di area abu-abu | Variatif dan alami |
+| Cocok Untuk | Logika sederhana | AI utama karakter game | Penilaian agresi/emosi | Perilaku hidup sehari-hari |
 
-Pada simulasi enam ronde tersebut, perbedaan karakter tiap metode tampak nyata. Pada Ronde 2, `Markov System` memilih mencari makanan lebih awal sehingga cadangan ransumnya bertambah menjadi dua, lalu memilih menghindar saat stamina mulai menipis di Ronde 4. Sementara itu, di Ronde 5 ketika malam tiba dengan tingkat lapar 60%, `Fuzzy Logic` memprioritaskan makan lebih dahulu sebelum beristirahat pada ronde berikutnya.
+## Hasil Pengujian Simulasi
+
+Ketika `python survival_npc_ai.py` dijalankan, `run_self_checks()` memastikan seluruh asersi dasar terpenuhi, lalu program menguji dua bagian simulasi:
+
+1. **Lima Skenario Kritis**: Keempat algoritma menghasilkan keputusan yang seragam pada kondisi dasar. Semuanya memilih `Gather Resources` saat siang aman, `Forage` saat kelaparan tanpa ransum, serta `Attack` saat disergap dalam kondisi prima. Saat HP kritis (18%) di dekat musuh semuanya langsung kabur (`Flee`), lalu memilih `Rest` ketika malam hari dengan stamina rendah.
+2. **Simulasi Stateful Enam Ronde**: Di skenario berjalan dengan status yang berubah tiap ronde, `Markov System` terlihat lebih variatif karena berinisiatif mencari makanan pada Ronde 2 dan memilih kabur saat stamina turun di Ronde 4. Sementara itu, `Fuzzy Logic` mendahulukan makan di Ronde 5 saat lapar menyentuh 60%, sedangkan `Decision Tree` dan `Behaviour Tree` memilih beristirahat terlebih dahulu baru makan pada Ronde 6.
