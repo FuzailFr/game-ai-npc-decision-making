@@ -13,18 +13,14 @@ Pada skenario tugas, pengembang game membutuhkan NPC yang mampu bertahan hidup s
 
 ## Struktur Berkas
 
-Proyek ini memisahkan model status NPC, empat modul algoritma, serta skrip simulasi utama agar alur logika setiap pendekatan mudah dibaca:
+Seluruh program diringkas menjadi satu berkas Python agar mudah dijalankan dan diperiksa:
 
-- [`npc_state.py`](npc_state.py) menyimpan struktur data `NPCState` (darah, lapar, stamina, jarak musuh, kepemilikan senjata, ransum, material, dan waktu malam) serta daftar aksi `ActionType`.
-- [`decision_tree.py`](decision_tree.py) membangun pohon keputusan biner menggunakan `ConditionNode` dan `ActionNode`.
-- [`behaviour_tree.py`](behaviour_tree.py) menerapkan arsitektur *Behaviour Tree* lengkap dengan `Selector`, `Sequence`, `BTCondition`, dan `BTAction`.
-- [`fuzzy_logic.py`](fuzzy_logic.py) menerapkan sistem inferensi fuzzy Mamdani dengan fungsi keanggotaan segitiga dan trapesium serta defuzzifikasi metode *Centroid*.
-- [`markov_system.py`](markov_system.py) mengelola transisi *state* perilaku secara probabilistik melalui matriks transisi Markov yang bobotnya berubah mengikuti kondisi lingkungan.
-- [`main.py`](main.py) menjalankan verifikasi mandiri (*self-check* berbasis `assert`), uji komparasi pada lima skenario statis, dan simulasi *stateful* selama enam ronde.
+- [`survival_npc_ai.py`](survival_npc_ai.py) memuat model `NPCState`, daftar aksi `ActionType`, empat kelas agen (`DecisionTreeAgent`, `BehaviourTreeAgent`, `FuzzyLogicAgent`, `MarkovDecisionAgent`), fungsi verifikasi `run_self_checks()`, serta skrip simulasi lima skenario dan enam ronde *stateful*.
+- [`README.md`](README.md) menjelaskan latar belakang masalah, cara kerja tiap algoritma, perbandingan metode, dan hasil simulasi.
 
 ## Penjelasan Empat Algoritma
 
-### 1. Decision Tree (`decision_tree.py`)
+### 1. Decision Tree (`DecisionTreeAgent`)
 
 *Decision Tree* bekerja seperti diagram alir bercabang dua. Setiap simpul internal (`ConditionNode`) memeriksa satu kondisi logika berjenis benar atau salah, lalu meneruskan evaluasi ke cabang kiri atau kanan hingga berhenti di simpul daun (`ActionNode`).
 
@@ -51,11 +47,11 @@ Urutan pemeriksaan di pohon ini sengaja menempatkan jarak musuh pada simpul akar
 
 Pendekatan ini cepat dieksekusi karena hanya menelusuri satu jalur dari akar ke daun. Kelemahannya terletak pada struktur yang kaku, sehingga penambahan variabel baru sering memaksa perombakan susunan cabang lama.
 
-### 2. Behaviour Tree (`behaviour_tree.py`)
+### 2. Behaviour Tree (`BehaviourTreeAgent`)
 
 *Behaviour Tree* memisahkan perilaku ke dalam blok kecil yang dapat disusun ulang berdasarkan urutan prioritas. Berbeda dari *Decision Tree* yang hanya mengembalikan aksi akhir, setiap *node* pada *Behaviour Tree* mengembalikan status eksekusi berupa `SUCCESS`, `FAILURE`, atau `RUNNING`.
 
-Ada dua *composite node* utama yang membangun logika di [`behaviour_tree.py`](behaviour_tree.py):
+Ada dua *composite node* utama yang membangun logika pada kelas `BehaviourTreeAgent` di [`survival_npc_ai.py`](survival_npc_ai.py):
 
 - `Sequence` (logika AND) mengeksekusi anak-anaknya dari atas ke bawah. Jika satu syarat gagal, eksekusi dihentikan seketika dan mengembalikan `FAILURE`.
 - `Selector` (logika OR atau *fallback*) mencoba anak-anaknya satu per satu sesuai urutan prioritas hingga menemukan satu cabang yang berhasil (`SUCCESS`).
@@ -68,7 +64,7 @@ Susunan prioritas pada `BehaviourTreeAgent` dimulai dari kondisi paling genting 
 4. `Survival Needs`: memeriksa kebutuhan pemulihan HP, pemenuhan lapar (`Eat` atau `Forage`), serta `Rest` ketika stamina menipis atau malam tiba.
 5. `Gather` dan `Patrol`: dijalankan hanya jika seluruh kondisi darurat serta kebutuhan dasar di atas bernilai aman.
 
-### 3. Fuzzy Logic (`fuzzy_logic.py`)
+### 3. Fuzzy Logic (`FuzzyLogicAgent`)
 
 Kondisi bertahan hidup di dalam game jarang bersifat hitam-putih, sebab NPC yang memiliki darah 32% tidak serta-merta aman sepenuhnya hanya karena ambang batas kritis ditetapkan pada angka 30%. Logika fuzzy Mamdani mengatasi batas kaku tersebut melalui empat tahap komputasi matematis murni di Python:
 
@@ -81,7 +77,7 @@ $$z^* = \frac{\sum_{z=0}^{100} z \cdot \mu(z)}{\sum_{z=0}^{100} \mu(z)}$$
 
 Setelah nilai akhir $z^*$ diperoleh, sistem memetakannya menjadi aksi taktis: nilai di bawah 22 memicu `Flee`, rentang 22 sampai 42 memilih `Defend`, rentang 42 sampai 62 memilih `Attack`, rentang 62 sampai 80 mengurus makan atau berburu, sedangkan nilai di atas 80 mengarahkan NPC untuk beristirahat atau mengumpulkan material.
 
-### 4. Markov Systems (`markov_system.py`)
+### 4. Markov Systems (`MarkovDecisionAgent`)
 
 Model Markov memandang keputusan NPC sebagai perpindahan antar-*state* perilaku ($\text{PATROL}$, $\text{FORAGING}$, $\text{RESTING}$, $\text{COMBAT}$, dan $\text{FLEEING}$) yang bergantung pada *state* saat ini. Karena bergantung pada probabilitas, NPC tidak selalu memilih aksi yang persis sama pada situasi serupa sehingga gerakannya terasa lebih alami bagi pemain.
 
@@ -107,12 +103,12 @@ Pastikan Python versi 3.8 ke atas sudah terpasang di sistem Anda. Tidak ada pake
 ```bash
 git clone https://github.com/FuzailFr/game-ai-npc-decision-making.git
 cd game-ai-npc-decision-making
-python main.py
+python survival_npc_ai.py
 ```
 
 ## Cuplikan Hasil Simulasi
 
-Saat `python main.py` dijalankan, program terlebih dahulu memeriksa asersi logika dasar melalui `run_self_checks()`, lalu menampilkan perbandingan keputusan di lima skenario serta simulasi *stateful* enam ronde:
+Saat `python survival_npc_ai.py` dijalankan, program terlebih dahulu memeriksa asersi logika dasar melalui `run_self_checks()`, lalu menampilkan perbandingan keputusan di lima skenario serta simulasi *stateful* enam ronde:
 
 ```text
 ==============================================================================
