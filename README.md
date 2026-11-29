@@ -66,3 +66,5 @@ Ketika `python survival_npc_ai.py` dijalankan, `run_self_checks()` memastikan se
 
 1. **Lima Skenario Kritis**: Keempat algoritma menghasilkan keputusan yang seragam pada kondisi dasar. Semuanya memilih `Gather Resources` saat siang aman, `Forage` saat kelaparan tanpa ransum, serta `Attack` saat disergap dalam kondisi prima. Saat HP kritis (18%) di dekat musuh semuanya langsung kabur (`Flee`), lalu memilih `Rest` ketika malam hari dengan stamina rendah.
 2. **Simulasi Stateful Enam Ronde**: Di skenario berjalan dengan status yang berubah tiap ronde, `Markov System` terlihat lebih variatif karena berinisiatif mencari makanan pada Ronde 2 dan memilih kabur saat stamina turun di Ronde 4. Sementara itu, `Fuzzy Logic` mendahulukan makan di Ronde 5 saat lapar menyentuh 60%, sedangkan `Decision Tree` dan `Behaviour Tree` memilih beristirahat terlebih dahulu baru makan pada Ronde 6.
+
+![Hasil Output Simulasi Terminal](output_simulasi.png)
